@@ -1,10 +1,10 @@
--- Raw table definitions for the Brazilian Olist e-commerce dataset.
--- These tables intentionally stay close to the source CSV files.
--- Business rules, key tests, and star-schema modeling will be handled later in dbt.
+-- Optional raw table definitions for the Brazilian Olist e-commerce dataset.
+--
+-- Phase 1 ingestion uses pandas to replace these raw tables directly from CSV
+-- files. This SQL file is kept as a readable reference for the expected raw
+-- table names and source columns.
 
-CREATE SCHEMA IF NOT EXISTS raw;
-
-CREATE TABLE IF NOT EXISTS raw.olist_customers (
+CREATE TABLE IF NOT EXISTS raw_customers (
     customer_id TEXT,
     customer_unique_id TEXT,
     customer_zip_code_prefix INTEGER,
@@ -12,7 +12,7 @@ CREATE TABLE IF NOT EXISTS raw.olist_customers (
     customer_state TEXT
 );
 
-CREATE TABLE IF NOT EXISTS raw.olist_orders (
+CREATE TABLE IF NOT EXISTS raw_orders (
     order_id TEXT,
     customer_id TEXT,
     order_status TEXT,
@@ -23,7 +23,7 @@ CREATE TABLE IF NOT EXISTS raw.olist_orders (
     order_estimated_delivery_date TIMESTAMP
 );
 
-CREATE TABLE IF NOT EXISTS raw.olist_order_items (
+CREATE TABLE IF NOT EXISTS raw_order_items (
     order_id TEXT,
     order_item_id INTEGER,
     product_id TEXT,
@@ -33,7 +33,7 @@ CREATE TABLE IF NOT EXISTS raw.olist_order_items (
     freight_value NUMERIC(12, 2)
 );
 
-CREATE TABLE IF NOT EXISTS raw.olist_products (
+CREATE TABLE IF NOT EXISTS raw_products (
     product_id TEXT,
     product_category_name TEXT,
     product_name_lenght INTEGER,
@@ -45,7 +45,7 @@ CREATE TABLE IF NOT EXISTS raw.olist_products (
     product_width_cm INTEGER
 );
 
-CREATE TABLE IF NOT EXISTS raw.olist_order_payments (
+CREATE TABLE IF NOT EXISTS raw_payments (
     order_id TEXT,
     payment_sequential INTEGER,
     payment_type TEXT,
@@ -53,14 +53,14 @@ CREATE TABLE IF NOT EXISTS raw.olist_order_payments (
     payment_value NUMERIC(12, 2)
 );
 
-CREATE TABLE IF NOT EXISTS raw.olist_sellers (
+CREATE TABLE IF NOT EXISTS raw_sellers (
     seller_id TEXT,
     seller_zip_code_prefix INTEGER,
     seller_city TEXT,
     seller_state TEXT
 );
 
-CREATE TABLE IF NOT EXISTS raw.olist_order_reviews (
+CREATE TABLE IF NOT EXISTS raw_reviews (
     review_id TEXT,
     order_id TEXT,
     review_score INTEGER,
@@ -69,4 +69,3 @@ CREATE TABLE IF NOT EXISTS raw.olist_order_reviews (
     review_creation_date TIMESTAMP,
     review_answer_timestamp TIMESTAMP
 );
-

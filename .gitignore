@@ -20,6 +20,8 @@ env/
 
 # Database and Docker artifacts
 postgres_data/
+airflow_metadata_data/
+airflow_logs/
 *.db
 *.sqlite
 *.sqlite3
@@ -34,13 +36,15 @@ dbt_ecommerce/target/
 dbt_ecommerce/dbt_packages/
 dbt_ecommerce/logs/
 profiles.yml
+**/.user.yml
 
 # Airflow runtime files for future project stages
 airflow/logs/
 airflow/plugins/__pycache__/
+!airflow/dbt_profiles/
+!airflow/dbt_profiles/profiles.yml
 
 # Local dashboard exports
 dashboards/*.pbix
 dashboards/*.twbx
 dashboards/*.twb
-

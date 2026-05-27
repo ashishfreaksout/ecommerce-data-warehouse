@@ -1,0 +1,16 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.git/
+data/raw/*.csv
+data/raw/*.zip
+dbt_ecommerce/target/
+dbt_ecommerce/logs/
+airflow/logs/
+*.db
+*.sqlite
+*.sqlite3
+.DS_Store

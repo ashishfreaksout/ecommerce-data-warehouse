@@ -1,0 +1,137 @@
+version: 2
+
+models:
+  - name: stg_customers
+    description: Cleaned customer records from the Olist customers source table.
+    columns:
+      - name: customer_id
+        description: Unique customer identifier for each order-level customer record.
+        tests:
+          - not_null
+          - unique
+      - name: customer_unique_id
+        description: Identifier that links repeat purchases from the same customer.
+        tests:
+          - not_null
+
+  - name: stg_orders
+    description: Cleaned order records with typed order lifecycle timestamps.
+    columns:
+      - name: order_id
+        description: Unique order identifier.
+        tests:
+          - not_null
+          - unique
+      - name: customer_id
+        description: Customer record associated with the order.
+        tests:
+          - not_null
+          - relationships:
+              to: ref('stg_customers')
+              field: customer_id
+      - name: order_status
+        description: Current status of the order in the Olist source data.
+        tests:
+          - not_null
+          - accepted_values:
+              values:
+                - approved
+                - canceled
+                - created
+                - delivered
+                - invoiced
+                - processing
+                - shipped
+                - unavailable
+
+  - name: stg_order_items
+    description: Cleaned order-item records with typed item, price, and freight fields.
+    columns:
+      - name: order_item_key
+        description: Unique key for an item within an order.
+        tests:
+          - not_null
+          - unique
+      - name: order_id
+        description: Order associated with the item.
+        tests:
+          - not_null
+          - relationships:
+              to: ref('stg_orders')
+              field: order_id
+      - name: order_item_id
+        description: Item sequence number inside an order.
+        tests:
+          - not_null
+      - name: product_id
+        description: Product sold in the order item.
+        tests:
+          - not_null
+          - relationships:
+              to: ref('stg_products')
+              field: product_id
+      - name: seller_id
+        description: Seller responsible for the order item.
+        tests:
+          - not_null
+          - relationships:
+              to: ref('stg_sellers')
+              field: seller_id
+
+  - name: stg_products
+    description: Cleaned product records with typed product attributes.
+    columns:
+      - name: product_id
+        description: Unique product identifier.
+        tests:
+          - not_null
+          - unique
+
+  - name: stg_payments
+    description: Cleaned order payment records with typed payment values.
+    columns:
+      - name: payment_key
+        description: Unique key for a payment sequence within an order.
+        tests:
+          - not_null
+          - unique
+      - name: order_id
+        description: Order associated with the payment record.
+        tests:
+          - not_null
+          - relationships:
+              to: ref('stg_orders')
+              field: order_id
+      - name: payment_sequential
+        description: Payment sequence number within an order.
+        tests:
+          - not_null
+
+  - name: stg_sellers
+    description: Cleaned seller records from the Olist sellers source table.
+    columns:
+      - name: seller_id
+        description: Unique seller identifier.
+        tests:
+          - not_null
+          - unique
+
+  - name: stg_reviews
+    description: Cleaned review records with typed review timestamps and score.
+    columns:
+      - name: review_key
+        description: Unique key for a review-order pair.
+        tests:
+          - not_null
+          - unique
+      - name: review_id
+        description: Review identifier from the source data. This is not unique by itself in Olist.
+        tests:
+          - not_null
+      - name: order_id
+        description: Order associated with the review.
+        tests:
+          - not_null
+          - relationships:
+              to: ref('stg_orders')
+              field: order_id

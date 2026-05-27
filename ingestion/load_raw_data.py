@@ -1,16 +1,10 @@
-"""
-Starter ingestion script for the E-Commerce Data Warehouse Pipeline.
-
-This file is intentionally a skeleton for the first project step. In a later
-step, the placeholder load function can be expanded to bulk-load each CSV from
-data/raw into the matching PostgreSQL raw table.
-"""
-
-from pathlib import Path
 import os
+from pathlib import Path
 
-import psycopg2
+import pandas as pd
 from dotenv import load_dotenv
+from sqlalchemy import create_engine, text
+from sqlalchemy.engine import URL
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -18,70 +12,105 @@ RAW_DATA_DIR = PROJECT_ROOT / "data" / "raw"
 
 
 CSV_TO_RAW_TABLE = {
-    "olist_customers_dataset.csv": "raw.olist_customers",
-    "olist_orders_dataset.csv": "raw.olist_orders",
-    "olist_order_items_dataset.csv": "raw.olist_order_items",
-    "olist_products_dataset.csv": "raw.olist_products",
-    "olist_order_payments_dataset.csv": "raw.olist_order_payments",
-    "olist_sellers_dataset.csv": "raw.olist_sellers",
-    "olist_order_reviews_dataset.csv": "raw.olist_order_reviews",
+    "olist_customers_dataset.csv": "raw_customers",
+    "olist_orders_dataset.csv": "raw_orders",
+    "olist_order_items_dataset.csv": "raw_order_items",
+    "olist_products_dataset.csv": "raw_products",
+    "olist_order_payments_dataset.csv": "raw_payments",
+    "olist_sellers_dataset.csv": "raw_sellers",
+    "olist_order_reviews_dataset.csv": "raw_reviews",
 }
 
 
-def get_database_connection():
+def build_database_url() -> URL:
     """
-    Create a PostgreSQL connection using environment variables.
+    Build a SQLAlchemy database URL from environment variables.
 
-    Defaults match docker-compose.yml so the project works locally without an
-    .env file during early development.
+    The default values match docker-compose.yml, so a .env file is optional
+    during local development.
     """
     load_dotenv(PROJECT_ROOT / ".env")
 
-    return psycopg2.connect(
-        host=os.getenv("POSTGRES_HOST", "localhost"),
-        port=os.getenv("POSTGRES_PORT", "5432"),
+    return URL.create(
+        drivername="postgresql+psycopg2",
+        username=os.getenv("POSTGRES_USER", "postgres"),
+        password=os.getenv("POSTGRES_PASSWORD", "postgres"),
+        host=os.getenv("POSTGRES_HOST", "127.0.0.1"),
+        port=int(os.getenv("POSTGRES_PORT", "5432")),
         database=os.getenv("POSTGRES_DB", "ecommerce_dw"),
-        user=os.getenv("POSTGRES_USER", "ecommerce_user"),
-        password=os.getenv("POSTGRES_PASSWORD", "ecommerce_password"),
     )
 
 
-def show_expected_files():
-    """Print the raw CSV files this project expects in data/raw."""
-    print("Expected raw CSV files:")
-    for file_name in CSV_TO_RAW_TABLE:
-        file_path = RAW_DATA_DIR / file_name
-        status = "found" if file_path.exists() else "missing"
-        print(f"  - {file_name}: {status}")
+def get_existing_csv_files() -> list[tuple[Path, str]]:
+    """Return the expected CSV files that are currently available."""
+    existing_files = []
+
+    for file_name, table_name in CSV_TO_RAW_TABLE.items():
+        csv_path = RAW_DATA_DIR / file_name
+
+        if not csv_path.exists():
+            print(f"SKIP: {file_name} was not found in {RAW_DATA_DIR}")
+            continue
+
+        existing_files.append((csv_path, table_name))
+
+    return existing_files
 
 
-def load_csv_to_raw_table(csv_path: Path, table_name: str):
-    """
-    Placeholder for loading one CSV file into PostgreSQL.
+def load_csv_to_table(engine, csv_path: Path, table_name: str) -> int:
+    """Load one CSV file into PostgreSQL and return the loaded row count."""
+    print(f"LOADING: {csv_path.name} -> {table_name}")
 
-    Later implementation idea:
-    - open the CSV file
-    - use PostgreSQL COPY for efficient loading
-    - commit the transaction
-    - log how many rows were loaded
-    """
-    print(f"TODO: load {csv_path.name} into {table_name}")
+    # Keep raw ingestion simple: load source columns as text and leave type
+    # casting/business rules for later transformation layers.
+    dataframe = pd.read_csv(csv_path, dtype=str, keep_default_na=False)
+
+    # During local development, dbt views may already depend on raw tables.
+    # Dropping with CASCADE lets the pipeline reload raw data first, then dbt
+    # recreates the staging and mart layers later in the DAG.
+    with engine.begin() as connection:
+        connection.execute(text(f'DROP TABLE IF EXISTS public."{table_name}" CASCADE'))
+
+    dataframe.to_sql(
+        name=table_name,
+        con=engine,
+        schema="public",
+        if_exists="append",
+        index=False,
+        chunksize=1_000,
+        method="multi",
+    )
+
+    with engine.connect() as connection:
+        row_count = connection.execute(
+            text(f'SELECT COUNT(*) FROM public."{table_name}"')
+        ).scalar_one()
+
+    print(f"LOADED: {table_name} ({row_count:,} rows)")
+    return row_count
 
 
 def main():
-    """
-    Entry point for the ingestion script.
+    """Load available Olist CSV files from data/raw into PostgreSQL."""
+    print("Starting raw data ingestion...")
+    print(f"Raw data directory: {RAW_DATA_DIR}\n")
 
-    For now, this confirms which raw files are present and shows the intended
-    table mapping. The actual data load will be implemented in the next stage.
-    """
-    show_expected_files()
+    files_to_load = get_existing_csv_files()
 
-    print("\nPlanned CSV to table mapping:")
-    for file_name, table_name in CSV_TO_RAW_TABLE.items():
-        load_csv_to_raw_table(RAW_DATA_DIR / file_name, table_name)
+    if not files_to_load:
+        print("\nNo expected CSV files were found. Add files to data/raw/ and run again.")
+        return
+
+    engine = create_engine(build_database_url())
+    loaded_counts = {}
+
+    for csv_path, table_name in files_to_load:
+        loaded_counts[table_name] = load_csv_to_table(engine, csv_path, table_name)
+
+    print("\nIngestion complete. Loaded row counts:")
+    for table_name, row_count in loaded_counts.items():
+        print(f"  - {table_name}: {row_count:,}")
 
 
 if __name__ == "__main__":
     main()
-

@@ -1,175 +1,76 @@
 # E-Commerce Data Warehouse Pipeline
 
-An end-to-end local data warehouse project for practicing core data engineering workflows with e-commerce data. The project uses the Brazilian Olist e-commerce dataset structure as the source data model and is designed to grow in small, portfolio-ready stages.
+Portfolio-ready local data engineering project that ingests Brazilian Olist e-commerce CSV data into PostgreSQL, transforms it with dbt, validates it with dbt tests, and orchestrates the full workflow with Apache Airflow.
 
-This first version intentionally includes only the starter structure, PostgreSQL setup, raw table definitions, and a Python ingestion skeleton. dbt models, Airflow orchestration, and dashboard outputs are planned for later stages.
+## Professional Summary
 
-## Project Overview
+This project demonstrates a practical analytics engineering workflow for a junior Data Engineer role. It uses a local Docker environment to run PostgreSQL and Airflow, a Python ingestion script to load raw CSV files, and dbt to build a cleaned staging layer plus a star-schema mart layer for analysis.
 
-The goal of this project is to build a local analytics pipeline that ingests raw CSV files into PostgreSQL, transforms them into clean staging models, and produces star-schema mart tables suitable for reporting.
+The final pipeline is intentionally local and reproducible. It does not include fake metrics, fake dashboards, or generated business results.
 
-The project is meant to demonstrate practical junior Data Engineer skills:
+## Problem Statement
 
-- Organizing a data engineering repository
-- Loading raw CSV files into a relational database
-- Designing raw, staging, and mart layers
-- Writing SQL transformations
-- Adding dbt tests for data quality
-- Orchestrating repeatable pipeline runs with Airflow
-- Preparing warehouse tables for BI tools such as Power BI or Tableau
+Raw e-commerce datasets are usually delivered as separate CSV files with inconsistent data types and limited documentation. Analysts need clean, tested, business-ready tables that connect customers, orders, products, sellers, payments, reviews, and revenue.
 
-No fake results, dashboards, or screenshots are included.
+This project solves that problem by building a small local warehouse pipeline that:
+
+- Loads raw Olist CSV files into PostgreSQL.
+- Standardizes and casts data through dbt staging models.
+- Builds fact and dimension tables for analytics.
+- Runs dbt data quality tests.
+- Orchestrates the workflow with Airflow.
+
+## Solution Overview
+
+The pipeline follows a layered warehouse design:
+
+1. **Raw layer**: Python loads source CSV files into PostgreSQL `public.raw_*` tables.
+2. **Staging layer**: dbt creates cleaned `analytics.stg_*` views with consistent types and names.
+3. **Mart layer**: dbt creates `analytics.dim_*` and `analytics.fact_*` tables for reporting.
+4. **Testing layer**: dbt validates uniqueness, not-null rules, relationships, accepted values, and non-negative measures.
+5. **Orchestration layer**: Airflow runs ingestion, dbt transformations, and dbt tests in order.
 
 ## Architecture Flow
 
 ```text
-Raw Olist CSV files
+Apache Airflow DAG
         |
         v
-Python ingestion script
+Python ingestion reads Olist CSV files in data/raw/
         |
         v
-PostgreSQL raw schema
+PostgreSQL public.raw_* tables
         |
         v
-dbt staging models
+dbt analytics.stg_* views
         |
         v
-dbt mart models
+dbt analytics.dim_* and analytics.fact_* tables
         |
         v
-Star-schema analytics tables
-        |
-        v
-Future BI dashboard outputs
+dbt data quality tests
 ```
+
+More detail is available in [docs/architecture.md](docs/architecture.md).
 
 ## Tools Used
 
-Current starter tools:
+- **Python**: CSV ingestion into PostgreSQL
+- **pandas**: CSV reading and table loading support
+- **SQLAlchemy**: PostgreSQL connection handling
+- **PostgreSQL**: Local data warehouse database
+- **Docker Compose**: Local service orchestration
+- **dbt**: SQL transformations, model organization, and tests
+- **Apache Airflow**: Pipeline orchestration
+- **SQL**: Analytics modeling and validation queries
 
-- Python
-- PostgreSQL
-- Docker Compose
-- SQL
+## Dataset Description
 
-Planned project tools:
+This project assumes the public Brazilian Olist e-commerce dataset structure from Kaggle:
 
-- dbt for transformations, documentation, and tests
-- Apache Airflow for orchestration
-- Power BI or Tableau for dashboard outputs
+[Brazilian E-Commerce Public Dataset by Olist](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce)
 
-## Planned Pipeline Stages
-
-1. **Raw data setup**
-   - Place Olist CSV files in `data/raw/`
-   - Create PostgreSQL raw tables
-   - Load CSV files into the `raw` schema
-
-2. **Staging layer with dbt**
-   - Rename columns into consistent formats where useful
-   - Cast data types
-   - Handle nulls and duplicate records
-   - Add source freshness and basic dbt tests
-
-3. **Mart layer with dbt**
-   - Build fact and dimension tables
-   - Model order, payment, product, customer, seller, and review analytics
-   - Add relationship and uniqueness tests
-
-4. **Orchestration with Airflow**
-   - Create a DAG that runs ingestion
-   - Trigger dbt transformations
-   - Validate the pipeline through dbt tests
-
-5. **Dashboard-ready outputs**
-   - Connect BI tooling to PostgreSQL marts
-   - Build focused reporting views for sales, orders, payments, and delivery performance
-
-## Data Warehouse Design
-
-The intended warehouse design follows a simple layered approach:
-
-- **Raw layer**: Tables mirror the original Olist CSV files as closely as possible.
-- **Staging layer**: dbt models clean, type, rename, and standardize source data.
-- **Mart layer**: Final analytics tables are organized as a star schema.
-
-Planned mart examples:
-
-- `dim_customers`
-- `dim_products`
-- `dim_sellers`
-- `dim_dates`
-- `fact_orders`
-- `fact_order_items`
-- `fact_payments`
-- `fact_reviews`
-
-The first implementation step only creates the raw schema and raw table definitions.
-
-## Repository Structure
-
-```text
-ecommerce-data-warehouse/
-  data/
-    raw/
-  ingestion/
-    load_raw_data.py
-  sql/
-    create_raw_tables.sql
-  dbt_ecommerce/
-  airflow/
-    dags/
-  docs/
-  dashboards/
-  docker-compose.yml
-  requirements.txt
-  README.md
-  .gitignore
-```
-
-## How to Run Locally
-
-### 1. Start PostgreSQL
-
-From the project root:
-
-```bash
-docker compose up -d
-```
-
-This starts a local PostgreSQL database with:
-
-- Database: `ecommerce_dw`
-- User: `ecommerce_user`
-- Password: `ecommerce_password`
-- Port: `5432`
-
-### 2. Create raw tables
-
-Run the raw table SQL file inside the PostgreSQL container:
-
-```bash
-docker compose exec -T postgres psql -U ecommerce_user -d ecommerce_dw < sql/create_raw_tables.sql
-```
-
-### 3. Set up Python dependencies
-
-```bash
-python -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-```
-
-### 4. Add raw CSV files
-
-Place the Olist CSV files in:
-
-```text
-data/raw/
-```
-
-Expected file names:
+Expected raw CSV files:
 
 - `olist_customers_dataset.csv`
 - `olist_orders_dataset.csv`
@@ -179,24 +80,358 @@ Expected file names:
 - `olist_sellers_dataset.csv`
 - `olist_order_reviews_dataset.csv`
 
-Raw CSV files are ignored by Git so the repository stays lightweight.
+Raw CSV files are stored locally in `data/raw/` and are intentionally excluded from Git.
 
-### 5. Run the starter ingestion script
+## Pipeline Workflow
+
+The Airflow DAG runs the complete pipeline:
+
+1. `start_pipeline`
+2. `load_raw_data`
+3. `run_dbt_staging`
+4. `run_dbt_marts`
+5. `run_dbt_tests`
+6. `end_pipeline`
+
+The DAG name is:
+
+```text
+ecommerce_data_warehouse_pipeline
+```
+
+## Raw Layer
+
+The raw layer stores source data in PostgreSQL tables that closely match the CSV files. The ingestion script loads all columns as text and leaves type casting for dbt.
+
+Raw tables in the `public` schema:
+
+- `raw_customers`
+- `raw_orders`
+- `raw_order_items`
+- `raw_products`
+- `raw_payments`
+- `raw_sellers`
+- `raw_reviews`
+
+During local development, the ingestion script replaces existing raw tables. If dbt views already depend on raw tables, the script drops the raw tables with `CASCADE`; dbt then rebuilds the downstream models in the same Airflow run.
+
+## Staging Layer
+
+The staging layer contains one dbt model per raw source table. These models keep one row per source record and focus on cleaning, typing, and standardizing fields.
+
+Staging models in the `analytics` schema:
+
+- `stg_customers`
+- `stg_orders`
+- `stg_order_items`
+- `stg_products`
+- `stg_payments`
+- `stg_sellers`
+- `stg_reviews`
+
+Examples of staging transformations:
+
+- Trim blank strings and convert them to nulls.
+- Lowercase status and categorical values.
+- Cast order timestamps to timestamp fields.
+- Cast price, freight, and payment values to numeric fields.
+- Create stable keys such as `order_item_key`, `payment_key`, and `review_key`.
+
+## Mart Layer
+
+The mart layer turns cleaned staging models into business-ready tables for analytics. These models are materialized as dbt tables in the `analytics` schema.
+
+The mart layer supports analysis of:
+
+- Revenue trends
+- Order volume
+- Freight cost
+- Average order value
+- Product category performance
+- Seller performance
+- Customer geography
+- Delivery delays
+- Payment type distribution
+
+## Star Schema Design
+
+The warehouse uses a beginner-friendly star schema. Dimensions describe business entities, while facts store measurable business events.
+
+### Dimension Tables
+
+| Table | Grain | Description |
+| --- | --- | --- |
+| `analytics.dim_customers` | One row per Olist customer record | Customer IDs and customer location fields |
+| `analytics.dim_products` | One row per product | Product category and product attributes |
+| `analytics.dim_sellers` | One row per seller | Seller IDs and seller location fields |
+| `analytics.dim_dates` | One row per calendar date | Date attributes for order and revenue analysis |
+
+### Fact Tables
+
+| Table | Grain | Description |
+| --- | --- | --- |
+| `analytics.fact_orders` | One row per order | Order status, customer key, lifecycle timestamps, delivery metrics, review summary |
+| `analytics.fact_order_items` | One row per order item | Product key, seller key, item price, freight value, total item value |
+| `analytics.fact_payments` | One row per payment sequence per order | Payment type, installments, payment value |
+| `analytics.fact_daily_revenue` | One row per order purchase date | Daily order count, revenue, freight, average order value, items sold |
+
+More detail is available in [docs/data_model.md](docs/data_model.md).
+
+## dbt Testing Strategy
+
+The project uses dbt tests to validate the staging and mart layers.
+
+Implemented test types:
+
+- `not_null` tests on important primary and foreign keys.
+- `unique` tests on dimension keys and fact grain keys.
+- `relationships` tests between safe, expected parent-child relationships.
+- `accepted_values` tests for fields such as order status and delay flags.
+- Custom `non_negative` generic tests for measures such as price, freight, payment value, and revenue.
+
+Current dbt test result from the completed pipeline:
+
+```text
+PASS=85 WARN=0 ERROR=0 SKIP=0 NO-OP=0 TOTAL=85
+```
+
+## Airflow Orchestration
+
+Airflow is included through Docker Compose with:
+
+- `airflow-webserver`
+- `airflow-scheduler`
+- `airflow-postgres` metadata database
+
+The project warehouse database remains separate as the `postgres` service with database `ecommerce_dw`.
+
+Inside the Airflow containers, the project is mounted at:
+
+```text
+/opt/airflow/project
+```
+
+Airflow runs pipeline commands from that mounted project path. The Airflow image also creates an isolated virtual environment at:
+
+```text
+/opt/airflow/pipeline_venv
+```
+
+This keeps pandas, SQLAlchemy, psycopg2, and dbt dependencies separate from Airflow's own Python environment.
+
+## Screenshots
+
+### Airflow DAG Success
+
+![Airflow DAG Success](screenshots/airflow_dag_success.png)
+
+### dbt Tests Success
+
+![dbt Tests Success](screenshots/dbt_tests_success.png)
+
+### Fact Daily Revenue Query
+
+![Fact Daily Revenue Query](screenshots/fact_daily_revenue_query.png)
+
+## How to Run Locally
+
+### 1. Clone the Repository
+
+```bash
+git clone <your-repository-url>
+cd ecommerce-data-warehouse
+```
+
+### 2. Add the Olist CSV Files
+
+Place the required CSV files in:
+
+```text
+data/raw/
+```
+
+Expected files:
+
+```text
+olist_customers_dataset.csv
+olist_orders_dataset.csv
+olist_order_items_dataset.csv
+olist_products_dataset.csv
+olist_order_payments_dataset.csv
+olist_sellers_dataset.csv
+olist_order_reviews_dataset.csv
+```
+
+### 3. Start the Full Local Stack
+
+```bash
+docker compose up -d --build
+```
+
+This starts:
+
+- PostgreSQL warehouse on port `5432`
+- Airflow UI on port `8080`
+- Airflow scheduler
+- Airflow metadata database
+
+### 4. Open Airflow
+
+Open:
+
+```text
+http://localhost:8080
+```
+
+Local credentials:
+
+- Username: `airflow`
+- Password: `airflow`
+
+Find and trigger:
+
+```text
+ecommerce_data_warehouse_pipeline
+```
+
+### 5. Optional: Run Pipeline Commands Manually
+
+Create and activate a local virtual environment:
+
+```bash
+python -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+```
+
+Load raw data:
 
 ```bash
 python ingestion/load_raw_data.py
 ```
 
-At this stage, the script checks which expected files are present and prints the planned CSV-to-table mapping. The actual bulk load implementation will be added in a later step.
+Run dbt:
+
+```bash
+cd dbt_ecommerce
+dbt debug
+dbt run --select staging
+dbt run --select marts
+dbt test
+```
+
+## Verification Commands
+
+Check running containers:
+
+```bash
+docker compose ps
+```
+
+Check Airflow DAG import errors:
+
+```bash
+docker compose exec airflow-scheduler airflow dags list-import-errors
+```
+
+Trigger the Airflow DAG from terminal:
+
+```bash
+docker compose exec airflow-scheduler airflow dags trigger ecommerce_data_warehouse_pipeline
+```
+
+Check recent DAG runs:
+
+```bash
+docker compose exec airflow-scheduler airflow dags list-runs -d ecommerce_data_warehouse_pipeline --no-backfill
+```
+
+Check mart row counts:
+
+```bash
+docker compose exec postgres psql -U postgres -d ecommerce_dw
+```
+
+```sql
+SELECT 'dim_customers' AS model_name, COUNT(*) AS row_count FROM analytics.dim_customers
+UNION ALL
+SELECT 'dim_products', COUNT(*) FROM analytics.dim_products
+UNION ALL
+SELECT 'dim_sellers', COUNT(*) FROM analytics.dim_sellers
+UNION ALL
+SELECT 'dim_dates', COUNT(*) FROM analytics.dim_dates
+UNION ALL
+SELECT 'fact_orders', COUNT(*) FROM analytics.fact_orders
+UNION ALL
+SELECT 'fact_order_items', COUNT(*) FROM analytics.fact_order_items
+UNION ALL
+SELECT 'fact_payments', COUNT(*) FROM analytics.fact_payments
+UNION ALL
+SELECT 'fact_daily_revenue', COUNT(*) FROM analytics.fact_daily_revenue
+ORDER BY model_name;
+```
+
+Useful analytics queries are available in [docs/sample_queries.sql](docs/sample_queries.sql).
+
+## Example Business Questions Answered
+
+- What is daily revenue over time?
+- What is average order value by day?
+- Which customer states generate the most revenue?
+- Which product categories generate the most revenue?
+- Which sellers generate the most revenue?
+- How many orders were delivered after the estimated delivery date?
+- How are payments distributed by payment type?
+- How do freight charges compare with item revenue over time?
+
+## Resume-Ready Bullets
+
+- Built a local end-to-end e-commerce data warehouse pipeline using Python, PostgreSQL, Docker, dbt, Airflow, and SQL.
+- Loaded raw Olist CSV files into PostgreSQL and modeled cleaned staging views plus star-schema mart tables.
+- Created dbt data quality tests for uniqueness, not-null constraints, relationships, accepted values, and non-negative financial measures.
+- Orchestrated raw ingestion, dbt model builds, and dbt tests with an Apache Airflow DAG running in Docker Compose.
+- Designed analytics-ready fact and dimension tables for revenue, orders, payments, customers, products, sellers, and delivery performance.
+
+## Repository Structure
+
+```text
+ecommerce-data-warehouse/
+  airflow/
+    dags/
+      ecommerce_data_warehouse_dag.py
+    dbt_profiles/
+      profiles.yml
+    Dockerfile
+    requirements.txt
+  data/
+    raw/
+  dbt_ecommerce/
+    models/
+      staging/
+      marts/
+    tests/
+  docs/
+    architecture.md
+    data_model.md
+    sample_queries.sql
+  ingestion/
+    load_raw_data.py
+  screenshots/
+    airflow_dag_success.png
+    dbt_tests_success.png
+    fact_daily_revenue_query.png
+  sql/
+    create_raw_tables.sql
+  docker-compose.yml
+  requirements.txt
+  README.md
+```
 
 ## Future Improvements
 
-- Implement PostgreSQL `COPY` loading in `ingestion/load_raw_data.py`
-- Add dbt project configuration and source definitions
-- Build staging models for each raw Olist table
-- Add dbt tests for uniqueness, not-null fields, accepted values, and relationships
-- Build star-schema mart tables for analytics
-- Add an Airflow DAG to orchestrate ingestion and dbt runs
-- Add documentation for data lineage and model assumptions
-- Create dashboard-ready outputs for sales, delivery, customer, product, and seller analysis
-
+- Add BI dashboard outputs in Power BI or Tableau.
+- Add dbt documentation generation and host the documentation site locally.
+- Add freshness checks for raw sources.
+- Add incremental models for larger datasets.
+- Add a lightweight CI workflow for SQL linting and dbt validation.
+- Expand marts with customer repeat-purchase and seller performance metrics.

@@ -1,0 +1,22 @@
+version: 2
+
+sources:
+  - name: raw
+    description: Raw Olist CSV data loaded into PostgreSQL by the Python ingestion script.
+    database: ecommerce_dw
+    schema: public
+    tables:
+      - name: raw_customers
+        description: Raw customer records from olist_customers_dataset.csv.
+      - name: raw_orders
+        description: Raw order records from olist_orders_dataset.csv.
+      - name: raw_order_items
+        description: Raw order item records from olist_order_items_dataset.csv.
+      - name: raw_products
+        description: Raw product records from olist_products_dataset.csv.
+      - name: raw_payments
+        description: Raw payment records from olist_order_payments_dataset.csv.
+      - name: raw_sellers
+        description: Raw seller records from olist_sellers_dataset.csv.
+      - name: raw_reviews
+        description: Raw review records from olist_order_reviews_dataset.csv.

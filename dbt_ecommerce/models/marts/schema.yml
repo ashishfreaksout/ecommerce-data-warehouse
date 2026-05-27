@@ -1,0 +1,206 @@
+version: 2
+
+models:
+  - name: dim_customers
+    description: Customer dimension with one row per Olist customer record.
+    columns:
+      - name: customer_id
+        description: Primary key for the customer dimension.
+        tests:
+          - not_null
+          - unique
+      - name: customer_unique_id
+        description: Identifier that can link multiple customer records from the same customer.
+        tests:
+          - not_null
+      - name: customer_state
+        description: Two-letter Brazilian state code for the customer.
+
+  - name: dim_products
+    description: Product dimension with product category and physical product attributes.
+    columns:
+      - name: product_id
+        description: Primary key for the product dimension.
+        tests:
+          - not_null
+          - unique
+      - name: product_category_name
+        description: Product category from the Olist source data.
+      - name: product_weight_g
+        description: Product weight in grams.
+
+  - name: dim_sellers
+    description: Seller dimension with seller location attributes.
+    columns:
+      - name: seller_id
+        description: Primary key for the seller dimension.
+        tests:
+          - not_null
+          - unique
+      - name: seller_state
+        description: Two-letter Brazilian state code for the seller.
+
+  - name: dim_dates
+    description: Calendar date dimension spanning the order lifecycle dates in the Olist orders data.
+    columns:
+      - name: date_day
+        description: Primary date key.
+        tests:
+          - not_null
+          - unique
+      - name: year
+        description: Calendar year.
+        tests:
+          - not_null
+      - name: month
+        description: Calendar month number.
+        tests:
+          - not_null
+      - name: is_weekend
+        description: Boolean flag for Saturday or Sunday.
+
+  - name: fact_orders
+    description: Order-level fact table with customer key, order status, lifecycle timestamps, delivery metrics, and review summary fields.
+    columns:
+      - name: order_id
+        description: Primary key for the order fact table.
+        tests:
+          - not_null
+          - unique
+      - name: customer_id
+        description: Customer associated with the order.
+        tests:
+          - not_null
+          - relationships:
+              to: ref('dim_customers')
+              field: customer_id
+      - name: order_purchase_date
+        description: Date when the order was purchased.
+        tests:
+          - not_null
+          - relationships:
+              to: ref('dim_dates')
+              field: date_day
+      - name: order_status
+        description: Current status of the order in the source data.
+        tests:
+          - not_null
+      - name: days_to_approve
+        description: Calendar days between purchase and approval. Null when approval timestamp is missing.
+      - name: days_to_deliver
+        description: Calendar days between purchase and customer delivery. Null when delivery timestamp is missing.
+      - name: delivery_delay_days
+        description: Calendar days between customer delivery and estimated delivery date. Positive values indicate late delivery.
+      - name: is_delayed
+        description: Boolean flag for delivered orders that arrived after the estimated delivery date. Null when delivery comparison is unavailable.
+        tests:
+          - accepted_values:
+              values: [true, false]
+              quote: false
+
+  - name: fact_order_items
+    description: Order-item fact table with product, seller, price, freight, and item total value.
+    columns:
+      - name: order_item_key
+        description: Primary key for one item within one order.
+        tests:
+          - not_null
+          - unique
+      - name: order_id
+        description: Order associated with the item.
+        tests:
+          - not_null
+          - relationships:
+              to: ref('fact_orders')
+              field: order_id
+      - name: product_id
+        description: Product associated with the item.
+        tests:
+          - not_null
+          - relationships:
+              to: ref('dim_products')
+              field: product_id
+      - name: seller_id
+        description: Seller associated with the item.
+        tests:
+          - not_null
+          - relationships:
+              to: ref('dim_sellers')
+              field: seller_id
+      - name: price
+        description: Item sale price.
+        tests:
+          - not_null
+          - non_negative
+      - name: freight_value
+        description: Freight value charged for the item.
+        tests:
+          - not_null
+          - non_negative
+      - name: total_item_value
+        description: Item price plus item freight value.
+        tests:
+          - not_null
+          - non_negative
+
+  - name: fact_payments
+    description: Payment fact table with one row per payment sequence for an order.
+    columns:
+      - name: payment_key
+        description: Primary key for one payment sequence within one order.
+        tests:
+          - not_null
+          - unique
+      - name: order_id
+        description: Order associated with the payment.
+        tests:
+          - not_null
+          - relationships:
+              to: ref('fact_orders')
+              field: order_id
+      - name: payment_sequential
+        description: Payment sequence number within an order.
+        tests:
+          - not_null
+      - name: payment_value
+        description: Payment amount.
+        tests:
+          - not_null
+          - non_negative
+
+  - name: fact_daily_revenue
+    description: Daily revenue fact table aggregated by order purchase date from order item sales.
+    columns:
+      - name: order_date
+        description: Order purchase date.
+        tests:
+          - not_null
+          - unique
+          - relationships:
+              to: ref('dim_dates')
+              field: date_day
+      - name: order_count
+        description: Count of distinct orders with item records on the date.
+        tests:
+          - not_null
+          - non_negative
+      - name: total_revenue
+        description: Sum of item price for the date.
+        tests:
+          - not_null
+          - non_negative
+      - name: total_freight
+        description: Sum of item freight value for the date.
+        tests:
+          - not_null
+          - non_negative
+      - name: average_order_value
+        description: Total item revenue divided by distinct orders with item records.
+        tests:
+          - not_null
+          - non_negative
+      - name: total_items_sold
+        description: Count of order item records sold on the date.
+        tests:
+          - not_null
+          - non_negative
