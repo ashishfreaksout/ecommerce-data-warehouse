@@ -1,0 +1,46 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Environment variables and secrets
+.env
+.env.*
+
+# Local operating system files
+.DS_Store
+
+# Database and Docker artifacts
+postgres_data/
+*.db
+*.sqlite
+*.sqlite3
+
+# Raw source data can be large and should not be committed.
+data/raw/*.csv
+data/raw/*.zip
+!data/raw/.gitkeep
+
+# dbt artifacts for future project stages
+dbt_ecommerce/target/
+dbt_ecommerce/dbt_packages/
+dbt_ecommerce/logs/
+profiles.yml
+
+# Airflow runtime files for future project stages
+airflow/logs/
+airflow/plugins/__pycache__/
+
+# Local dashboard exports
+dashboards/*.pbix
+dashboards/*.twbx
+dashboards/*.twb
+
